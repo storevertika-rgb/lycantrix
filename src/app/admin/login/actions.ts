@@ -1,0 +1,40 @@
+﻿'use server'
+
+import { createClient } from '@/lib/supabase/server'
+import { redirect } from 'next/navigation'
+
+export async function login(formData: FormData) {
+  const email = String(formData.get('email') ?? '').trim().toLowerCase()
+  const password = String(formData.get('password') ?? '')
+
+  if (!email || !password) {
+    redirect('/admin/login?error=missing')
+  }
+
+  const supabase = await createClient()
+
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password,
+  })
+
+  if (error) {
+    redirect('/admin/login?error=invalid')
+  }
+
+  const { data: isAdmin, error: adminError } =
+    await supabase.rpc('is_admin')
+
+  if (adminError || isAdmin !== true) {
+    await supabase.auth.signOut()
+    redirect('/admin/login?error=unauthorized')
+  }
+
+  redirect('/admin')
+}
+
+export async function logout() {
+  const supabase = await createClient()
+  await supabase.auth.signOut()
+  redirect('/admin/login')
+}
